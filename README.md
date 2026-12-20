@@ -6,9 +6,13 @@ Muni J Church widget for iPhone: live trains at Church St & 18th St (next to Dol
 
 | Part | State |
 |---|---|
-| Relay (Cloudflare Worker) | Code ready, not deployed yet |
-| Home Screen widget | Design sketched (`design/`), build waits on the relay |
+| Relay (Cloudflare Worker) | Live at `muni-j-widget.vnsparacio.workers.dev` |
+| Home Screen widget | First version built (`widget/`), small to extra large |
 | Lock Screen widget | Not started |
+
+![The Home Screen widget in its four iPhone sizes, with sample trains](design/home-screen-widget.png)
+
+The picture uses sample trains to show the layout; the widget itself reads live data.
 
 ## How it works
 
@@ -62,8 +66,16 @@ If something is wrong it shows `{"error": "..."}` instead.
 
 - `src/index.js`: the relay.
 - `wrangler.jsonc`: Worker configuration.
-- `design/`: layout sketches of the Home Screen widget (sample numbers, not live data).
-- `widget/`: the widget's files, added once it is built.
+- `design/`: the first layout sketches and a picture of the built widget (sample numbers, not live data).
+- `widget/widget.js`, `widget/widget.json`: the widget for the Claude app on iPhone. It is installed from Claude, not from this repo; these are a copy for the record.
+
+## The widget
+
+- A drawn map of the J line with a marker for each train heading to the stop, placed by its GPS position.
+- A live countdown to each of the next 4 trains, the scheduled time, and a red "late" flag when a train runs 2 or more minutes behind schedule.
+- A Downtown / Outbound switch, a refresh button and the time of the data.
+- Trains beyond the edge of the map show as an arrow chip at that edge.
+- iOS reloads the widget every 5 minutes at best. Countdowns tick by themselves in between; train positions move only at a reload.
 
 ## Credits
 

@@ -1,0 +1,131 @@
+// J Church at Church St & 18th St, San Francisco. Live trains from the person's own relay. Data: 511.org
+const RELAY = "https://muni-j-widget.vnsparacio.workers.dev/", ZONE = "America/Los_Angeles";
+const DIRS = { downtown: { name: "Downtown", icon: "arrow-up", other: "outbound" }, outbound: { name: "Outbound", icon: "arrow-down", other: "downtown" } };
+const C = { ground: "#0E1115", street: "#1C2129", major: "#28303B", park: "#15301F", line: "#FF3D81", dim: "#FF3D8160", ink: "#FFFFFF", gray: "#FFFFFFB3", muted: "#FFFFFF8C",
+  well: "#171B21", rim: "#2A303A", key: "#252C36", late: "#FF8A8A", lateWell: "#3A1418", badge: "#F08A24", badgeInk: "#1B1200", tram: "#C2185B" };
+const FULL = { maxWidth: "infinity", maxHeight: "infinity" };
+const ROOT = { containerBackground: { linear: [C.ground, C.ground] }, tint: C.line, color: C.ink, lineGap: 3, ...FULL };
+const draw = (d, w, h, paint) => Path({ d, width: w, height: h, ...paint });
+const box = (x, y, w, h, ...kids) => ZStack({ align: "topLeading", width: w, height: h, frameAlign: "topLeading", offset: { x, y } }, kids);
+
+// THE MAP. Points are [latitude, longitude]. The J line runs from Embarcadero (north) to Balboa Park (south); the stop is point 8.
+const LINE = [[37.793, -122.3965], [37.7892, -122.4014], [37.7844, -122.408], [37.7786, -122.4144], [37.7752, -122.4192], [37.7694, -122.4291], [37.7673, -122.429], [37.7645, -122.4287],
+  [37.7613, -122.4284], [37.7598, -122.4279], [37.7581, -122.4274], [37.7565, -122.427], [37.7549, -122.4277], [37.7517, -122.4274], [37.7486, -122.4271], [37.7455, -122.4268], [37.7422, -122.4265],
+  [37.7423, -122.4243], [37.7424, -122.4225], [37.7397, -122.4241], [37.737, -122.4262], [37.735, -122.43], [37.7331, -122.4338], [37.7296, -122.4378], [37.7252, -122.4429], [37.7228, -122.4455], [37.7212, -122.4471]];
+const STOP = LINE[8], CHURCH = -122.4285, L18 = 37.7614;
+// The street grid of the Mission and Noe Valley leans a little: these two give a street its far end.
+const ew = (lat, a = -122.47, b = -122.37) => [[lat + (a - CHURCH) * 0.0614, a], [lat + (b - CHURCH) * 0.0614, b]];
+const ns = (lon, a, b) => [[a, lon + (a - L18) * -0.0978], [b, lon + (b - L18) * -0.0978]];
+const STREETS = [...[37.7695, 37.7679, 37.7663, 37.7648, 37.7632, 37.7614, 37.7598, 37.7582, 37.7566, 37.755, 37.7534, 37.7518, 37.7502, 37.7487].map(l => ew(l)),
+  ...[37.7471, 37.7455, 37.7439, 37.7423].map(l => ew(l, -122.47, -122.4222)),
+  ...Array.from({ length: 44 }, (_, i) => CHURCH + (i - 18) * 0.002255).map(l => ns(l, 37.776, l < -122.4235 ? 37.7423 : 37.7481)),
+  [[37.741, -122.4222], [37.7392, -122.416], [37.7388, -122.41]]];
+const MAJORS = [[[37.7745, -122.4195], [37.7673, -122.429], [37.7626, -122.435], [37.76, -122.4385]], ew(37.7481),
+  [...ns(-122.4195, 37.776, 37.7481), [37.7445, -122.4205], [37.741, -122.4222], [37.7372, -122.424], [37.733, -122.427]]];
+const PARK = [[37.7614, -122.4284], [37.7616, -122.4261], [37.7584, -122.4258], [37.7582, -122.4281]];   // Dolores Park
+const ROUNDS = [[37.7372, -122.4199, 120], [37.7432, -122.4142, 240], [37.7248, -122.4405, 190]];        // Holly Park, Bernal Heights Park, Balboa Park: center and radius in meters
+
+// A view puts the map into w x H points: `top` is the latitude at y 0, `bottom` the one 26 pt over `fit`. pad: the room of the buttons at the top. right: the room of a chip at the bottom right.
+const view = (w, H, fit, top, bottom, churchX, pad, right) => { const s = (fit - 26) / (top - bottom), k = s * 0.7907; return { w, H, fit, pad, right, s, x: lon => churchX + (lon + 122.4284) * k, y: lat => (top - lat) * s }; };
+const R = n => Math.round(n * 1e4) / 1e4;
+const clip = (x1, y1, x2, y2, w, h) => { let t0 = 0, t1 = 1; const dx = x2 - x1, dy = y2 - y1;   // the part of a line inside the box
+  for (const [p, q] of [[-dx, x1], [dx, w - x1], [-dy, y1], [dy, h - y1]]) { if (p === 0) { if (q < 0) return null; } else { const r = q / p; if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; } else { if (r < t0) return null; if (r < t1) t1 = r; } } }
+  return [x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy]; };
+const strokes = (v, lines, paint) => { const d = [];
+  for (const pts of lines) for (let i = 1; i < pts.length; i++) { const c = clip(v.x(pts[i - 1][1]), v.y(pts[i - 1][0]), v.x(pts[i][1]), v.y(pts[i][0]), v.w, v.H); if (c) d.push(["M", R(c[0] / v.w), R(c[1] / v.H)], ["L", R(c[2] / v.w), R(c[3] / v.H)]); }
+  return d.length ? draw(d.slice(0, 200), v.w, v.H, paint) : null; };
+
+// DATA
+// A train's GPS point moves onto the drawn line when it is within about 300 m of it, so that the marker sits on the track.
+const snap = (la, lo) => { let best = [la, lo], bd = 9e-6;
+  for (let i = 1; i < LINE.length; i++) { const [a1, o1] = LINE[i - 1], [a2, o2] = LINE[i], dx = (o2 - o1) * 0.79, dy = a2 - a1, t = Math.min(1, Math.max(0, ((lo - o1) * 0.79 * dx + (la - a1) * dy) / (dx * dx + dy * dy))),
+    pa = a1 + t * (a2 - a1), po = o1 + t * (o2 - o1), dd = ((lo - po) * 0.79) ** 2 + (la - pa) ** 2; if (dd < bd) { bd = dd; best = [pa, po]; } }
+  return best; };
+const late = t => { const n = Math.round((t.expected - t.aimed) / 60000); return n >= 2 ? n : 0; };
+const live = (ctx, k) => (ctx.state.data?.[k] ?? []).filter(t => t.expected > ctx.now - 20000).slice(0, 4);
+const clock = (ctx, ms) => { const p = {}; for (const { type, value } of new Intl.DateTimeFormat(ctx.locale, { hour: "numeric", minute: "2-digit", hour12: ctx.units?.hours !== 24, timeZone: ZONE }).formatToParts(new Date(ms))) p[type] = value; return p.hour + ":" + p.minute; };
+
+// PARTS
+const say = (s, font, o = {}) => Text(String(s), { font, color: C.ink, lineLimit: 1, ...o });
+const timer = (ctx, t, font, o = {}) => Text({ timerInterval: [ctx.now, Math.max(ctx.now + 1000, t.expected)], countsDown: true, font, weight: font > 15 ? "bold" : "semibold", monospacedDigit: true, color: C.ink, lineLimit: 1, minScale: 0.6, ...o });
+const badge = d => ZStack({ width: d, height: d }, Circle({ fill: C.badge }), Text("J", { font: d > 20 ? 15 : 13, weight: "bold", color: C.badgeInk }));
+const flip = (dir, w) => Button({ action: "flip" }, HStack({ spacing: 4, height: 32, padding: 2, background: C.key, clip: "capsule" },
+  ["downtown", "outbound"].map(k => say(DIRS[k].name, 13, { weight: "semibold", color: k === dir ? C.ground : C.gray, width: w, height: 28, background: k === dir ? C.ink : "clear", clip: "capsule" }))));
+const swap = (dir, h) => Button({ action: "flip" }, HStack({ spacing: 6, height: h, padding: { horizontal: 12 }, background: C.key, clip: "capsule" }, Icon("swap", { font: 17, weight: "semibold", color: C.ink }), say(DIRS[dir].name, 13, { weight: "semibold", width: 76, frameAlign: "leading" })));
+const again = () => Button({ action: "refresh" }, Icon("arrow-clockwise", { label: "Refresh", font: 17, color: C.gray, width: 32, height: 32, background: C.key, clip: "circle" }));
+
+const map = (ctx, v, dir, named) => {
+  const sx = v.x(STOP[1]), sy = v.y(STOP[0]), cl = n => Math.min(1, Math.max(0, n)), rail = (pts, on) => strokes(v, [pts], { stroke: on ? C.line : C.dim, lineWidth: 5, lineCap: "round" });
+  let up = 0, down = 0;
+  const marks = live(ctx, dir).filter(t => t.lat != null && t.lon != null).map(t => { const [la, lo] = snap(t.lat, t.lon), x = v.x(lo), y = v.y(la), n = late(t), chip = { color: n ? C.late : C.ink, background: n ? C.lateWell : C.key };
+    if (y < v.pad || y > v.fit - 12 || x < 28 || x > v.w - 28) {   // off the map: a chip at the edge where the train will come in
+      if (!named) return null;
+      const top = y < v.pad || (y <= v.fit - 12 && t.lat > STOP[0]), px = top ? Math.max(16, sx - 104) : Math.min(v.w - 16 - v.right - 88, Math.max(16, x - 44)), py = top ? v.pad + 28 * up++ : v.fit - 24 - 28 * down++;
+      return box(px, py, 88, 24, HStack({ spacing: 4, width: 88, height: 24, clip: "capsule", background: chip.background }, Icon(top ? "arrow-up" : "arrow-down", { font: 17, weight: "bold", color: chip.color }), timer(ctx, t, 13, { color: chip.color, width: 46 }))); }
+    return [box(x - 12, y - 12, 24, 24, ZStack({ width: 24, height: 24 }, Circle({ fill: C.ink }), Icon("tram", { font: 17, weight: "bold", color: C.tram }))),
+      named ? box(x + 16 + 56 > v.w - 16 ? x - 72 : x + 16, y - 11, 56, 22, timer(ctx, t, 13, { ...chip, width: 56, height: 22, clip: "capsule", textAlign: "center" })) : null]; });
+  return ZStack({ align: "topLeading", width: v.w, height: v.H, label: "Map of the J line" },
+    strokes(v, STREETS, { stroke: C.street, lineWidth: 2 }), strokes(v, MAJORS, { stroke: C.major, lineWidth: 4 }),
+    draw([...PARK.map((p, i) => [i ? "L" : "M", R(cl(v.x(p[1]) / v.w)), R(cl(v.y(p[0]) / v.H))]), ["Z"]], v.w, v.H, { fill: C.park }),
+    ROUNDS.map(([la, lo, m]) => { const r = m / 111000 * v.s, x = v.x(lo), y = v.y(la); return x - r < 6 || x + r > v.w - 6 || y - r < 6 || y + r > v.H - 6 ? null : box(x - r, y - r, 2 * r, 2 * r, Circle({ fill: C.park, width: 2 * r, height: 2 * r })); }),
+    rail(LINE.slice(0, 9), dir === "outbound"), rail(LINE.slice(8), dir === "downtown"),
+    box(sx - 14, sy - 14, 28, 28, ZStack({ width: 28, height: 28 }, Circle({ fill: C.dim }), Circle({ fill: C.ink, width: 16, height: 16 }), Circle({ fill: C.ground, width: 8, height: 8 }))),
+    named ? box(sx + 22, sy - 12, 139, 24, HStack({ spacing: 6, width: 139, height: 24, padding: { leading: 2, trailing: 10 }, background: C.well, cornerRadius: 8, border: { color: C.rim, width: 1 } }, badge(20), say("Church & 18th", 13, { weight: "semibold" })))
+      : null,
+    marks);
+};
+
+// One train in the card: the live countdown, the scheduled time, and how late it runs.
+const facts = (ctx, t, big) => { const n = late(t); return VStack({ align: "leading", spacing: 4, width: big ? 94 : 60 }, timer(ctx, t, big ? 28 : 15, { height: 34, accentable: big }),
+  say((big ? "Sched " : "") + clock(ctx, t.aimed), 13, { color: C.gray, monospacedDigit: true }), say((n || 0) + (big ? " min late" : " late"), 13, { weight: "semibold", color: C.late, hidden: !n })); };
+const card = (ctx, k) => { const ts = live(ctx, k), d = ctx.state.data;
+  return HStack({ align: "top", spacing: 4, height: 98, padding: 12, maxWidth: "infinity", frameAlign: "leading", background: C.well, cornerRadius: "concentric", border: { color: C.rim, width: 1 } },
+    ts.length ? ts.map((t, i) => facts(ctx, t, !i)) : VStack({ align: "leading", spacing: 6, maxWidth: "infinity", frameAlign: "leading" },
+      say(d ? "No trains listed" : ctx.loadError ? "No data yet" : "Loading trains", 17, { weight: "semibold" }), say(d ? "511 shows none for now" : "Live times from 511.org", 13, { color: C.gray }))); };
+
+widget = {
+  layout: 2,
+  initialState: { dir: "downtown", data: null },
+  refreshMinutes: 5,
+  async load(ctx) {
+    const r = await fetch(RELAY);
+    if (!r.ok) throw new Error("HTTP " + r.status + " for the J relay: " + (await r.text()).slice(0, 200));
+    const d = await r.json();
+    if (!d || d.error || !d.downtown || !d.outbound) throw new Error("The J relay said: " + String(d?.error).slice(0, 200));
+    const tidy = side => (Array.isArray(side.trains) ? side.trains : []).filter(t => t && String(t.line ?? "J").startsWith("J") && (t.expected || t.aimed))
+      .map(t => ({ aimed: t.aimed ?? t.expected, expected: t.expected ?? t.aimed, lat: t.lat ?? null, lon: t.lon ?? null }));
+    ctx.state.data = { at: d.at ?? ctx.now, downtown: tidy(d.downtown), outbound: tidy(d.outbound) };
+  },
+  actions: {
+    flip(ctx) { ctx.state.dir = ctx.state.dir === "outbound" ? "downtown" : "outbound"; },
+    async refresh(ctx) { await widget.load(ctx); },
+  },
+  leftOut: { small: ["refresh"] },
+  // A new picture when a train has reached the stop: it leaves the list, and the next one moves up.
+  timeline(ctx) { const d = ctx.state.data, out = []; if (!d) return out;
+    for (const t of d[ctx.state.dir === "outbound" ? "outbound" : "downtown"]) { const at = t.expected + 21000; if (at > ctx.now && at < ctx.now + 3600000 && (!out.length || at - out[out.length - 1].at >= 300000)) out.push({ at, state: {} }); }
+    return out; },
+  extraWide: ctx => widget.render(ctx),
+  render(ctx) {
+    const f = ctx.family, W = ctx.width, H = ctx.height, dir = ctx.state.dir === "outbound" ? "outbound" : "downtown", o = DIRS[dir].other, d = ctx.state.data, ts = live(ctx, dir), next = ts[0], n = next ? late(next) : 0;
+    const updated = d ? "As of " + clock(ctx, d.at) : "No data yet", whole = { ...ROOT, fullBleed: true, padding: 0, align: "topLeading", frameAlign: "topLeading" };
+    const hero = HStack({ spacing: 8, height: 34 }, badge(24), next ? timer(ctx, next, 28, { accentable: true, width: 90, frameAlign: "leading" }) : say(d ? "No trains" : "Loading", 20, { weight: "bold" }));
+    const meta = next ? (n ? say(n + " min late", 13, { weight: "semibold", color: C.late }) : say("Sched " + clock(ctx, next.aimed), 13, { color: C.gray, monospacedDigit: true })) : say(d ? "None listed now" : "Times from 511.org", 13, { color: C.gray });
+    const then = k => say(ts.length > 1 ? "Then " + ts.slice(1, 1 + k).map(t => clock(ctx, t.expected)).join(" · ") : "", 13, { color: C.gray, monospacedDigit: true, height: 16 });
+    const lines = k => [VStack({ align: "leading", spacing: 4, padding: { top: 6, leading: 4 } }, hero, HStack({ height: 16 }, meta), then(k)), Spacer({ minLength: 0 })];
+    if (f === "small") return VStack({ ...ROOT, align: "leading", spacing: 0, frameAlign: "topLeading" }, swap(dir, 36), lines(1));
+    if (f === "medium") return ZStack(whole, box(W - 152, 0, 152, H, map(ctx, view(152, H, H - 16, 37.7665, 37.741, 50, 16, 0), dir, false)), box(W - 48, 16, 32, 32, again()),
+      VStack({ align: "leading", spacing: 0, width: 178, height: H, padding: { leading: 16, vertical: 20 }, frameAlign: "topLeading" }, swap(dir, 32), lines(2)));
+    const top = HStack({ spacing: 8 }, flip(dir, 84), Spacer({ minLength: 0 }), again());
+    if (f === "extraWide") { const side = k => [HStack({ spacing: 6, height: 20 }, say(DIRS[k].name, 15, { weight: "semibold" }), Icon(DIRS[k].icon, { font: 17, color: C.gray })), Spacer({ height: 4 }), card(ctx, k)];
+      return ZStack(whole, map(ctx, view(371, H, H - 16, 37.7725, 37.7205, 190, 16, 0), dir, true),
+        box(W - 355, 0, 355, H, VStack({ align: "leading", spacing: 0, width: 355, height: H, padding: { trailing: 20, vertical: 20 } }, top, Spacer({ height: 12 }), side(dir), Spacer({ height: 12 }), side(o), Spacer({ minLength: 0 }), say(updated + " · 511.org data", 13, { color: C.muted })))); }
+    const xl = f === "extraLarge", os = live(ctx, o), under = xl ? 16 + 20 + 8 + 44 + 8 + 98 : 16 + 98;
+    const stamp = say(updated, 13, { color: C.gray, height: 24, padding: { horizontal: 10 }, background: C.well, cornerRadius: 8, border: { color: C.rim, width: 1 } });
+    return ZStack(whole, map(ctx, view(W, H, H - under - 8, 37.7725, xl ? 37.7205 : 37.7372, xl ? 160 : 150, 56, xl ? 0 : 145), dir, true),
+      VStack({ align: "leading", spacing: 8, padding: 16, ...FULL }, top, Spacer({ minLength: 0 }), xl ? null : HStack(Spacer({ minLength: 0 }), stamp), card(ctx, dir),
+        xl ? HStack({ spacing: 8, height: 44, padding: { horizontal: 12 }, maxWidth: "infinity", background: C.well, cornerRadius: 16, border: { color: C.rim, width: 1 } }, say(DIRS[o].name, 15, { weight: "semibold" }), Icon(DIRS[o].icon, { font: 17, color: C.gray }),
+          Spacer({ minLength: 0 }), say(os.length ? os.slice(0, 2).map(t => clock(ctx, t.expected)).join(" · ") : "No trains listed", 15, { color: C.gray, monospacedDigit: true })) : null,
+        xl ? say(updated + " · 511.org data", 13, { color: C.muted, height: 16, padding: { leading: 4, bottom: 4 } }) : null));
+  },
+};
