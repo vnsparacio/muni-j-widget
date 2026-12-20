@@ -31,7 +31,7 @@ The token is never stored in this repo.
 
 Cloudflare's labels may differ slightly. A token comes from [511.org/open-data](https://511.org/open-data) ("Request a Token").
 
-Then open the Worker's address (`muni-j-relay.<your-subdomain>.workers.dev`). It should show JSON like this:
+Then open the Worker's address (`muni-j-widget.<your-subdomain>.workers.dev`). It should show JSON like this:
 
 ```json
 {
