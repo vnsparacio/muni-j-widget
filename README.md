@@ -9,6 +9,7 @@ Muni J Church widget for iPhone: live trains at Church St & 18th St (next to Dol
 | Relay (Cloudflare Worker) | Live at `muni-j-widget.vnsparacio.workers.dev` |
 | Home Screen widget | First version built (`widget/`), small to extra large |
 | Lock Screen widget | First version built: the wide one and the small one below the time, and the line above the time |
+| Grayscale widget ("J Church Mono") | Built (`widget-mono/`): a second, separate widget for a black-and-white Home Screen |
 
 ![The widget's iPhone sizes, Home Screen and Lock Screen, with sample trains](design/home-screen-widget.png)
 
@@ -68,6 +69,7 @@ If something is wrong it shows `{"error": "..."}` instead.
 - `wrangler.jsonc`: Worker configuration.
 - `design/`: the first layout sketches and a picture of the built widget (sample numbers, not live data).
 - `widget/widget.js`, `widget/widget.json`: the widget for the Claude app on iPhone. It is installed from Claude, not from this repo; these are a copy for the record.
+- `widget-mono/`: "J Church Mono", the same widget redrawn for a tinted or clear (black-and-white) Home Screen, where iOS draws every part in one tone. It uses no color: faint streets, one bold white line, white beads for trains, and a warning sign beside a late train. Picture: `design/home-screen-widget-mono.png`.
 
 ## The widget
 

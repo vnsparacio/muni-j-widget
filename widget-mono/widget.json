@@ -1,0 +1,22 @@
+{"skill": "870f07ed.66fe355c", "harness": "1.1", 
+  "name": "J Church Mono",
+  "prompt": "A separate, redesigned version of my J Church widget for a grayscale (black and white) Home Screen, where the map was hard to see. Real-time Muni J Church train info for my stop at Church St & 18th St next to Dolores Park, San Francisco: a map of the J line with my stop clearly marked and a live marker for every J train in the selected direction, the next 4 arrivals with time away, the scheduled time and delays flagged, a Downtown / Outbound toggle, and a last-updated timestamp. Views for the Home Screen and the Lock Screen. It updates every 6 minutes. Real-time data from 511.org through my own relay.",
+  "look": {
+    "level": 3,
+    "style": "Mono line map",
+    "idea": "When the next J reaches Church & 18th",
+    "hero": "A live countdown to the next train",
+    "archetype": "picture",
+    "palette": "no color: a black ground, one bold white line, faint white streets, white and gray words",
+    "type": "default"
+  },
+  "hosts": ["muni-j-widget.vnsparacio.workers.dev"],
+  "location": false,
+  "settings": [],
+  "connector": null,
+  "updates": [
+    { "kind": "clock", "origin": "inferred", "every": "second" },
+    { "kind": "clock", "origin": "inferred", "every": 10 },
+    { "kind": "poll", "origin": "asked", "words": "updates every 6 minutes", "minutes": 6 }
+  ]
+}
