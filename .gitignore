@@ -1,0 +1,7 @@
+# Never commit the 511 token or any file that holds it
+.dev.vars
+.env
+.env.*
+
+node_modules/
+.wrangler/

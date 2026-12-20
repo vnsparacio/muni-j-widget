@@ -1,0 +1,12 @@
+{
+  "name": "muni-j-widget",
+  "private": true,
+  "description": "Muni J Church iPhone widget and its 511 relay",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
