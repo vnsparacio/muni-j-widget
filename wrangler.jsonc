@@ -4,5 +4,7 @@
   // set in the Cloudflare dashboard (Worker > Settings > Variables and Secrets).
   "name": "muni-j-widget",
   "main": "src/index.js",
-  "compatibility_date": "2025-09-01"
+  "compatibility_date": "2025-09-01",
+  // Keep variables that were set in the Cloudflare dashboard when this repo redeploys.
+  "keep_vars": true
 }
