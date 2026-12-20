@@ -1,22 +1,39 @@
-{"skill": "870f07ed.390e9828", "harness": "1.1", 
-  "name": "J Church Trains",
-  "prompt": "An iPhone Home Screen widget with real-time Muni J Church train info for my stop at Church St & 18th St next to Dolores Park, San Francisco. A large map of the J line from 16th St down to Cortland Ave and Holly Park, the J drawn as a magenta route line, my stop clearly marked, a live tram marker for every J train in the selected direction. A compact strip at the bottom with the next 4 arrivals: time away, the scheduled time, delays flagged in red. A direction toggle, Downtown / Outbound, that switches the arrivals and the trains on the map. A last-updated timestamp. The orange J badge. Dark mode, with a sexier UI. Real-time data from 511.org through my own relay.",
-  "look": {
-    "level": 3,
-    "style": "Line map",
-    "idea": "When the next J reaches Church & 18th",
-    "hero": "A live countdown to the next train",
-    "archetype": "picture",
-    "palette": "one dark map ground, a magenta J line, an orange J badge, white ink, red for late trains",
-    "type": "default"
+{
+ "skill": "870f07ed.feee2633",
+ "harness": "1.1",
+ "name": "J Church Trains",
+ "prompt": "An iPhone Home Screen widget with real-time Muni J Church train info for my stop at Church St & 18th St next to Dolores Park, San Francisco. A large map of the J line from 16th St down to Cortland Ave and Holly Park, the J drawn as a magenta route line, my stop clearly marked, a live tram marker for every J train in the selected direction. A compact strip at the bottom with the next 4 arrivals: time away, the scheduled time, delays flagged in red. A direction toggle, Downtown / Outbound, that switches the arrivals and the trains on the map. A last-updated timestamp. The orange J badge. Dark mode, with a sexier UI. Real-time data from 511.org through my own relay. A Lock Screen version with no map: both directions at once, each labeled with an arrow, time away only, a marker for delayed trains, and a smaller inline version with the next Downtown train. It should update every 6 minutes.",
+ "look": {
+  "level": 3,
+  "style": "Line map",
+  "idea": "When the next J reaches Church & 18th",
+  "hero": "A live countdown to the next train",
+  "archetype": "picture",
+  "palette": "one dark map ground, a magenta J line, an orange J badge, white ink, red for late trains",
+  "type": "default"
+ },
+ "hosts": [
+  "muni-j-widget.vnsparacio.workers.dev"
+ ],
+ "location": false,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": "second"
   },
-  "hosts": ["muni-j-widget.vnsparacio.workers.dev"],
-  "location": false,
-  "settings": [],
-  "connector": null,
-  "updates": [
-    { "kind": "clock", "origin": "inferred", "every": "second" },
-    { "kind": "clock", "origin": "inferred", "every": 10 },
-    { "kind": "poll", "origin": "asked", "words": "real-time", "minutes": 5 }
-  ]
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 10
+  },
+  {
+   "kind": "poll",
+   "origin": "asked",
+   "words": "update every 6 minutes",
+   "minutes": 6
+  }
+ ]
 }

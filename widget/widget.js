@@ -83,10 +83,17 @@ const card = (ctx, k) => { const ts = live(ctx, k), d = ctx.state.data;
     ts.length ? ts.map((t, i) => facts(ctx, t, !i)) : VStack({ align: "leading", spacing: 6, maxWidth: "infinity", frameAlign: "leading" },
       say(d ? "No trains listed" : ctx.loadError ? "No data yet" : "Loading trains", 17, { weight: "semibold" }), say(d ? "511 shows none for now" : "Live times from 511.org", 13, { color: C.gray }))); };
 
+// LOCK SCREEN. iOS takes all color away there, so these parts set none. A late train has an exclamation mark after its countdown.
+const tick = (ctx, t, o = {}) => Text({ timerInterval: [ctx.now, Math.max(ctx.now + 1000, t.expected)], countsDown: true, font: 15, monospacedDigit: true, lineLimit: 1, fixedSize: true, ...o });
+const lockRow = (ctx, k) => { const ts = live(ctx, k).slice(0, 2);
+  return HStack({ spacing: 8, height: 18 }, Icon(DIRS[k].icon, { font: 15, weight: "bold", label: DIRS[k].name }),
+    ts.length ? ts.map(t => HStack({ spacing: 0 }, tick(ctx, t), late(t) ? Text("!", { font: 15, weight: "bold", fixedSize: true }) : null))
+      : Text(ctx.state.data ? "No trains" : "Loading", { font: 15, color: "secondary", lineLimit: 1 })); };
+
 widget = {
   layout: 2,
   initialState: { dir: "downtown", data: null },
-  refreshMinutes: 5,
+  refreshMinutes: 6,
   async load(ctx) {
     const r = await fetch(RELAY);
     if (!r.ok) throw new Error("HTTP " + r.status + " for the J relay: " + (await r.text()).slice(0, 200));
@@ -101,11 +108,20 @@ widget = {
     async refresh(ctx) { await widget.load(ctx); },
   },
   leftOut: { small: ["refresh"] },
-  // A new picture when a train has reached the stop: it leaves the list, and the next one moves up.
+  // A new picture when a train of either direction has reached the stop: it leaves the list, and the next one moves up. Pictures are 5 minutes apart or more.
   timeline(ctx) { const d = ctx.state.data, out = []; if (!d) return out;
-    for (const t of d[ctx.state.dir === "outbound" ? "outbound" : "downtown"]) { const at = t.expected + 21000; if (at > ctx.now && at < ctx.now + 3600000 && (!out.length || at - out[out.length - 1].at >= 300000)) out.push({ at, state: {} }); }
+    for (const at of [...d.downtown, ...d.outbound].map(t => t.expected + 21000).sort((a, b) => a - b)) if (at > ctx.now && at < ctx.now + 3600000 && (!out.length || at - out[out.length - 1].at >= 300000)) out.push({ at, state: {} });
     return out; },
   extraWide: ctx => widget.render(ctx),
+  lockScreen: {
+    // The small one below the time: the next Downtown train.
+    circular: ctx => { const t = live(ctx, "downtown")[0]; return VStack({ spacing: 0 }, Icon("arrow-up", { font: 17, weight: "bold", label: "Downtown" }),
+      t ? tick(ctx, t, { weight: "semibold", fixedSize: false, minScale: 0.6, textAlign: "center" }) : Text("J", { font: 15, weight: "semibold" })); },
+    // The wide one below the time: both directions, 2 countdowns each. Arrow up is Downtown, arrow down is Outbound.
+    rectangular: ctx => VStack({ align: "leading", spacing: 0, maxWidth: "infinity", frameAlign: "leading" }, Text("J Church & 18th", { font: 15, weight: "semibold", lineLimit: 1 }), lockRow(ctx, "downtown"), lockRow(ctx, "outbound")),
+    // Above the time: the next Downtown train.
+    inline: ctx => { const t = live(ctx, "downtown")[0]; return t ? HStack(Text("J ↑ Downtown" + (late(t) ? " late" : "")), Text({ date: t.expected, style: "timer" })) : Text(ctx.state.data ? "J Downtown: no trains" : "J Downtown: loading"); },
+  },
   render(ctx) {
     const f = ctx.family, W = ctx.width, H = ctx.height, dir = ctx.state.dir === "outbound" ? "outbound" : "downtown", o = DIRS[dir].other, d = ctx.state.data, ts = live(ctx, dir), next = ts[0], n = next ? late(next) : 0;
     const updated = d ? "As of " + clock(ctx, d.at) : "No data yet", whole = { ...ROOT, fullBleed: true, padding: 0, align: "topLeading", frameAlign: "topLeading" };
@@ -114,11 +130,11 @@ widget = {
     const then = k => say(ts.length > 1 ? "Then " + ts.slice(1, 1 + k).map(t => clock(ctx, t.expected)).join(" · ") : "", 13, { color: C.gray, monospacedDigit: true, height: 16 });
     const lines = k => [VStack({ align: "leading", spacing: 4, padding: { top: 6, leading: 4 } }, hero, HStack({ height: 16 }, meta), then(k)), Spacer({ minLength: 0 })];
     if (f === "small") return VStack({ ...ROOT, align: "leading", spacing: 0, frameAlign: "topLeading" }, swap(dir, 36), lines(1));
-    if (f === "medium") return ZStack(whole, box(W - 152, 0, 152, H, map(ctx, view(152, H, H - 16, 37.7665, 37.741, 50, 16, 0), dir, false)), box(W - 48, 16, 32, 32, again()),
+    if (f === "medium") return ZStack(whole, box(W - 152, 0, 152, H, map(ctx, view(152, H, H - 16, 37.7665, 37.741, 50, 22, 0), dir, false)), box(W - 48, 16, 32, 32, again()),
       VStack({ align: "leading", spacing: 0, width: 178, height: H, padding: { leading: 16, vertical: 20 }, frameAlign: "topLeading" }, swap(dir, 32), lines(2)));
     const top = HStack({ spacing: 8 }, flip(dir, 84), Spacer({ minLength: 0 }), again());
     if (f === "extraWide") { const side = k => [HStack({ spacing: 6, height: 20 }, say(DIRS[k].name, 15, { weight: "semibold" }), Icon(DIRS[k].icon, { font: 17, color: C.gray })), Spacer({ height: 4 }), card(ctx, k)];
-      return ZStack(whole, map(ctx, view(371, H, H - 16, 37.7725, 37.7205, 190, 16, 0), dir, true),
+      return ZStack(whole, map(ctx, view(371, H, H - 16, 37.7725, 37.7205, 190, 28, 0), dir, true),
         box(W - 355, 0, 355, H, VStack({ align: "leading", spacing: 0, width: 355, height: H, padding: { trailing: 20, vertical: 20 } }, top, Spacer({ height: 12 }), side(dir), Spacer({ height: 12 }), side(o), Spacer({ minLength: 0 }), say(updated + " · 511.org data", 13, { color: C.muted })))); }
     const xl = f === "extraLarge", os = live(ctx, o), under = xl ? 16 + 20 + 8 + 44 + 8 + 98 : 16 + 98;
     const stamp = say(updated, 13, { color: C.gray, height: 24, padding: { horizontal: 10 }, background: C.well, cornerRadius: 8, border: { color: C.rim, width: 1 } });
